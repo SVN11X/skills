@@ -1,0 +1,394 @@
+# Settings and limits for models, one entry per provider, model and endpoint. Read by scripts/orchestrate.py and
+# scripts/analyze.py. This file does not decide which models exist: the analyzer finds every model the local Ollama
+# lists and every model a provider of settings/providers.yml lists. An entry here adds what discovery cannot know:
+# data use, a daily limit, a note, or `blocked: <reason>` to keep a model out.
+# An entry enables nothing. A local model counts when it is installed. A remote model counts when the owner
+# checked it as free (orchestrate.py consent --free-model) and the cost and privacy rules of
+# settings/orchestration.yml allow it. Measurements never live here: they go to ~/.standards/bench.jsonl.
+#
+# cost: local, free-quota, free-promo, subscription, trial, paid or unknown.
+# data: what the provider does with what it receives. stores and trains are "yes", "no" or "unknown".
+# evidence: declared (read on the provider's page on the `checked` date) or candidate (named by a guide or a
+#   list, not read on an official page). Nothing here was measured.
+# capabilities: only what a source states (code, tools, vision, embedding). Any model that is not an
+#   embedding model is assumed to chat. What Ollama reports for an installed model wins over this list.
+# kind: optional. embedding, reranker or speech marks a model that answers no chat, so it never gets a chat task.
+# review_by: optional date after which a free offer no longer counts until someone checks it again.
+# A field nobody confirmed stays null. Do not fill one in from memory.
+version: 1
+noted: 2026-11-10
+# Where the entries come from. They were not opened from the session that wrote this file.
+noted_from: the owner's notes of 2026-11-10
+
+models:
+  # Local models in Ollama. Sizes and capabilities are read from the installed model, not from this file.
+  # The fields below were read on 2026-11-18 from `ollama show`, the registry manifest and license file of each tag,
+  # and its tags page on ollama.com.
+  - {id: "qwen3.5:4b", executor: ollama, provider: ollama-local, source: "https://ollama.com/library/qwen3.5", cost: local,
+     data: {stores: "no", trains: "no"}, capabilities: [vision, tools], try_first: [classify, extract, vision],
+     evidence: declared, checked: 2026-11-18, license: Apache-2.0, size_gb: 3.3, context: 256K,
+     notes: "Baseline. Ran fully on a 6 GB GPU with a 4096 context. `ollama show` reports vision and tools."}
+  - {id: "qwen2.5:7b", executor: ollama, provider: ollama-local, source: "https://ollama.com/library/qwen2.5", cost: local,
+     data: {stores: "no", trains: "no"}, capabilities: [tools], try_first: [],
+     evidence: declared, checked: 2026-11-18, license: Apache-2.0, size_gb: 4.7, context: 32K, notes: "Comparison."}
+  - {id: "qwen3.5:9b", executor: ollama, provider: ollama-local, source: "https://ollama.com/library/qwen3.5", cost: local,
+     data: {stores: "no", trains: "no"}, capabilities: [vision, tools], try_first: [],
+     evidence: declared, checked: 2026-11-18, license: Apache-2.0, size_gb: 6.6, context: 256K,
+     notes: "Split between GPU and CPU on a 6 GB card. Compare it under a time limit per task."}
+  - {id: "qwen3-embedding:0.6b", executor: ollama, provider: ollama-local, source: "https://ollama.com/library/qwen3-embedding", cost: local,
+     data: {stores: "no", trains: "no"}, capabilities: [embedding], try_first: [],
+     evidence: declared, checked: 2026-11-18, license: Apache-2.0, size_gb: 0.6, context: 32K,
+     notes: "Search only, never chat. The Ollama package has no license file, the license is from the Hugging Face model card."}
+  - {id: "qwen2.5-coder:3b", executor: ollama, provider: ollama-local, source: "https://ollama.com/library/qwen2.5-coder", cost: local,
+     data: {stores: "no", trains: "no"}, capabilities: [code], try_first: [fix-bug],
+     evidence: declared, checked: 2026-11-18, license: Qwen-Research, size_gb: 1.9, context: 32K,
+     notes: "Code. The Qwen Research License allows research and evaluation only, commercial use needs a license from Alibaba Cloud."}
+  - {id: "granite4.1:3b", executor: ollama, provider: ollama-local, source: "https://ollama.com/library/granite4.1", cost: local,
+     data: {stores: "no", trains: "no"}, capabilities: [tools], try_first: [classify, extract, tool-call],
+     evidence: declared, checked: 2026-11-18, license: Apache-2.0, size_gb: 2.1, context: 128K,
+     notes: "Tool use."}
+  - {id: "phi4-mini", executor: ollama, provider: ollama-local, source: "https://ollama.com/library/phi4-mini", cost: local,
+     data: {stores: "no", trains: "no"}, capabilities: [], try_first: [],
+     evidence: declared, checked: 2026-11-18, license: MIT, size_gb: 2.5, context: 128K, notes: "General use."}
+  - {id: "gemma4:e2b-it-qat", executor: ollama, provider: ollama-local, source: "https://ollama.com/library/gemma4", cost: local,
+     data: {stores: "no", trains: "no"}, capabilities: [vision], try_first: [vision],
+     evidence: declared, checked: 2026-11-18, license: Apache-2.0, size_gb: 4.3, context: 128K,
+     notes: "Vision, to review screenshots. The tag takes text and image input."}
+  - {id: "functiongemma:270m", executor: ollama, provider: ollama-local, source: "https://ollama.com/library/functiongemma", cost: local,
+     data: {stores: "no", trains: "no"}, capabilities: [], try_first: [classify],
+     evidence: declared, checked: 2026-11-18, license: Gemma-Terms, size_gb: 0.3, context: 32K,
+     notes: "Classification with fixed options."}
+  - {id: "llama3-groq-tool-use:8b", executor: ollama, provider: ollama-local, source: "https://ollama.com/library/llama3-groq-tool-use", cost: local,
+     data: {stores: "no", trains: "no"}, capabilities: [tools], try_first: [tool-call],
+     evidence: declared, checked: 2026-11-18, license: Llama-3-Community, size_gb: 4.7, context: 8K,
+     notes: "Tool use. By size it can split with the CPU on a 6 GB card."}
+  # Lote 1 models downloaded and verified on 2026-12-06 from `ollama show` / `/api/show` and Hugging Face model cards.
+  - {id: "bonsai-2:9b", executor: ollama, provider: ollama-local, source: "https://ollama.com/library/bonsai-2", cost: local,
+     data: {stores: "no", trains: "no"}, capabilities: [vision, tools], try_first: [],
+     evidence: declared, checked: 2026-12-06, license: Apache-2.0, size_gb: 3.18, context: 256K,
+     notes: "Ternary weights (Q2_0 in Ollama, 9.0B). /api/show reports completion, vision, tools and thinking (default true)."}
+  - {id: "lfm3:1.7b", executor: ollama, provider: ollama-local, source: "https://ollama.com/library/lfm3", cost: local,
+     data: {stores: "no", trains: "no"}, capabilities: [tools], try_first: [classify, tool-call],
+     evidence: declared, checked: 2026-12-06, license: LFM-Open-1.0, size_gb: 1.1, context: 256K,
+     notes: "Tri-hybrid lightweight agent model (1.7B, Q4_K_M). /api/show reports completion, tools and thinking."}
+  - {id: "hf.co/openbmb/MiniCPM5-2B-GGUF:Q4_K_M", executor: ollama, provider: ollama-local, source: "https://huggingface.co/openbmb/MiniCPM5-2B-GGUF", cost: local,
+     data: {stores: "no", trains: "no"}, capabilities: [tools], try_first: [tool-call],
+     evidence: declared, checked: 2026-12-06, license: Apache-2.0, size_gb: 1.56, context: 128K,
+     notes: "GGUF Q4_K_M (2.52B). /api/show reports tools, thinking and completion. License read from Hugging Face cardData."}
+  - {id: "granite4.2:3b", executor: ollama, provider: ollama-local, source: "https://ollama.com/library/granite4.2", cost: local,
+     data: {stores: "no", trains: "no"}, capabilities: [tools], try_first: [classify, extract, tool-call],
+     evidence: declared, checked: 2026-12-06, license: Apache-2.0, size_gb: 2.24, context: 128K,
+     notes: "3.7B Q4_K_M. /api/show reports tools, thinking and completion."}
+  - {id: "glm-ocr", executor: ollama, provider: ollama-local, source: "https://ollama.com/library/glm-ocr", cost: local,
+     data: {stores: "no", trains: "no"}, capabilities: [vision, tools], try_first: [], kind: ocr,
+     evidence: declared, checked: 2026-12-06, license: MIT, size_gb: 2.66, context: 128K,
+     notes: "Document OCR only (891.14M F16), never general chat. License MIT from zai-org/GLM-OCR on Hugging Face."}
+  - {id: "hf.co/mradermacher/DeepCoder-1.5B-Preview-GGUF:Q4_K_M", executor: ollama, provider: ollama-local, source: "https://huggingface.co/mradermacher/DeepCoder-1.5B-Preview-GGUF", cost: local,
+     data: {stores: "no", trains: "no"}, capabilities: [tools], try_first: [fix-bug],
+     evidence: declared, checked: 2026-12-06, license: MIT, size_gb: 1.12, context: 128K,
+     notes: "GGUF Q4_K_M (1.78B) for parallel code reasoning. License MIT from Hugging Face cardData."}
+  - {id: "embeddinggemma-2:440m", executor: ollama, provider: ollama-local, source: "https://ollama.com/library/embeddinggemma-2", cost: local,
+     data: {stores: "no", trains: "no"}, capabilities: [embedding, vision], try_first: [], kind: embedding,
+     evidence: declared, checked: 2026-12-06, license: Apache-2.0, size_gb: 0.67, context: 256K,
+     notes: "Multimodal text+image embeddings only (271M Q8_0), never chat. License Apache-2.0 from google/embeddinggemma-2 on Hugging Face."}
+
+  # Free models served by OpenCode. All were listed as free for a limited time and usable only from OpenCode.
+  # A model that was withdrawn leaves `opencode models`, and the analyzer then reports it as retired.
+  # The id is the last part of the name that `opencode models` prints.
+  - {id: glm-5.3-flash-free, executor: opencode, provider: opencode-zen, source: "https://opencode.ai/docs/console/models/", cost: free-promo,
+     data: {stores: "no", trains: "no"}, capabilities: [], try_first: [fix-bug],
+     evidence: declared, checked: 2026-11-18, requests_per_day: null, review_by: null,
+     notes: "Fixed the synthetic bug once, 3 of 3 tests. The models page lists it as deprecated on 2026-11-18."}
+  - {id: deepseek-v4.1-flash-free, executor: opencode, provider: opencode-zen, source: "https://opencode.ai/docs/console/models/", cost: free-promo,
+     data: {stores: "no", trains: "no"}, capabilities: [], try_first: [fix-bug],
+     evidence: declared, checked: 2026-11-18, requests_per_day: null, review_by: null,
+     notes: "Fixed the synthetic bug once, 3 of 3 tests. Zero retention and no training, per the models page."}
+  - {id: hy4-flash-free, executor: opencode, provider: opencode-zen, source: "https://opencode.ai/docs/console/models/", cost: free-promo,
+     data: {stores: "no", trains: "no"}, capabilities: [], try_first: [fix-bug],
+     evidence: declared, checked: 2026-11-18, requests_per_day: null, review_by: null,
+     notes: "Listed on 2026-11-18 as free for a limited time, zero retention and no training. Not measured."}
+  - {id: mimo-v2.6-flash-free, executor: opencode, provider: opencode-zen, source: "https://opencode.ai/docs/console/models/", cost: free-promo,
+     data: {stores: "unknown", trains: "yes"}, capabilities: [], try_first: [],
+     evidence: declared, checked: 2026-11-10, requests_per_day: null, review_by: null,
+     notes: "Fixed the synthetic bug once. May use what it receives to improve the model, so it never gets private code."}
+  - {id: longcat-2.5-free, executor: opencode, provider: opencode-zen, source: "https://opencode.ai/docs/console/models/", cost: free-promo,
+     data: {stores: "unknown", trains: "no"}, capabilities: [], try_first: [fix-bug],
+     evidence: declared, checked: 2026-11-10, requests_per_day: 100, review_by: null,
+     notes: "States it does not train. 100 requests a day. A search of opencode.ai on 2026-11-10 describes a zero-retention provider hosted in China. Open the page to confirm before raising its data use."}
+  - {id: big-pickle, executor: opencode, provider: opencode-zen, source: "https://opencode.ai/docs/console/models/", cost: free-promo,
+     data: {stores: "unknown", trains: "yes"}, capabilities: [], try_first: [],
+     evidence: declared, checked: 2026-11-10, requests_per_day: null, review_by: null, notes: "May use what it receives to improve the model."}
+  - {id: iceman-free, executor: opencode, provider: opencode-zen, source: "https://opencode.ai/docs/console/models/", cost: free-promo,
+     data: {stores: "yes", trains: "yes"}, capabilities: [], try_first: [],
+     evidence: declared, checked: 2026-11-10, requests_per_day: null, review_by: null, notes: "Keeps and may use what it receives."}
+  - {id: inkling-2-small-free, executor: opencode, provider: opencode-zen, source: "https://opencode.ai/docs/console/models/", cost: free-promo,
+     data: {stores: "yes", trains: "yes"}, capabilities: [], try_first: [],
+     evidence: declared, checked: 2026-11-10, requests_per_day: null, review_by: null, notes: "Keeps and may train. Restricted by region."}
+  - {id: crouton-alpha-free, executor: opencode, provider: opencode-zen, source: "https://opencode.ai/docs/console/models/", cost: free-promo,
+     data: {stores: "yes", trains: "no"}, capabilities: [], try_first: [],
+     evidence: declared, checked: 2026-11-10, requests_per_day: null, review_by: null, notes: "Keeps 30 days, does not train. Restricted by region."}
+  - {id: beam-free, executor: opencode, provider: opencode-zen, source: "https://opencode.ai/docs/console/models/", cost: free-promo,
+     data: {stores: "yes", trains: "no"}, capabilities: [], try_first: [],
+     evidence: declared, checked: 2026-11-10, requests_per_day: null, review_by: null, notes: "Keeps 30 days, does not train. Restricted by region."}
+  - {id: flint-40b-free, executor: opencode, provider: opencode-zen, source: "https://opencode.ai/docs/console/models/", cost: free-promo,
+     data: {stores: "yes", trains: "yes"}, capabilities: [], try_first: [fix-multi],
+     evidence: declared, checked: 2026-11-10, requests_per_day: null, review_by: null, notes: "Keeps 30 days and may use what it receives."}
+  - {id: nemotron-3-ultra-free, executor: opencode, provider: opencode-zen, source: "https://opencode.ai/docs/console/models/", cost: free-promo,
+     data: {stores: "yes", trains: "yes"}, capabilities: [], try_first: [fix-multi],
+     evidence: declared, checked: 2026-11-10, requests_per_day: null, review_by: null, notes: "Trial use, logged to improve products."}
+  - {id: nemotron-3.5-lightning-free, executor: opencode, provider: opencode-zen, source: "https://opencode.ai/docs/console/models/", cost: free-promo,
+     data: {stores: "yes", trains: "yes"}, capabilities: [], try_first: [],
+     evidence: declared, checked: 2026-11-10, requests_per_day: null, review_by: null, notes: "Trial use, logged to improve products."}
+  - {id: nemotron-3.5-super-vl-free, executor: opencode, provider: opencode-zen, source: "https://opencode.ai/docs/console/models/", cost: free-promo,
+     data: {stores: "yes", trains: "yes"}, capabilities: [vision], try_first: [vision],
+     evidence: declared, checked: 2026-11-10, requests_per_day: null, review_by: null,
+     notes: "Trial use, logged to improve products. Accepts images. OpenCode sends one, but the analyzer has no OpenCode vision run yet."}
+  - {id: jev-1.13-free, executor: opencode, provider: opencode-zen, source: "https://opencode.ai/docs/console/models/", cost: free-promo,
+     data: {stores: "unknown", trains: "unknown"}, capabilities: [], try_first: [],
+     evidence: declared, checked: 2026-11-10, requests_per_day: null, review_by: null, notes: "No data policy published. Blocked until it is known."}
+
+  # Native models exposed by `agy models` (agy 1.5.14, Google AI Pro subscription).
+  # Scope: antigravity-native only (Antigravity App Desktop and agy CLI). Never invoked by orchestrate.py,
+  # analyze.py, Claude Code, or any third-party tool over personal OAuth.
+  # Data policy stays unknown until confirmed directly against Google AI Pro terms for this account.
+  # Balanced planning + execution (daily multi-file work):
+  - {id: gemini-pro-orchestrator-neon, executor: antigravity, provider: antigravity-subscription,
+     source: "https://antigravity.google/docs/cli/reference.md", cost: subscription, scope: antigravity-native,
+     data: {stores: "unknown", trains: "unknown"}, capabilities: [code, tools, vision], try_first: [],
+     evidence: declared, checked: 2026-11-22, role: daily-default,
+     notes: "Orchestrator Neon: plans with Neon, edits and tests with Hydrogen. Recommended daily default to protect quota."}
+  - {id: gemini-pro-orchestrator-g1-pro, executor: antigravity, provider: antigravity-subscription,
+     source: "https://antigravity.google/docs/cli/reference.md", cost: subscription, scope: antigravity-native,
+     data: {stores: "unknown", trains: "unknown"}, capabilities: [code, tools, vision], try_first: [],
+     evidence: declared, checked: 2026-11-22, role: daily-secondary,
+     notes: "Orchestrator Argon: secondary balanced planning and execution option."}
+  # Deep reasoning, architecture, and critical reviews:
+  - {id: gemini-4-neon-xhigh, executor: antigravity, provider: antigravity-subscription,
+     source: "https://antigravity.google/docs/cli/reference.md", cost: subscription, scope: antigravity-native,
+     data: {stores: "unknown", trains: "unknown"}, capabilities: [code, tools, vision], try_first: [],
+     evidence: declared, checked: 2026-11-22, role: deep-reasoning,
+     notes: "Highest reasoning effort for hard architecture, security audits, and complex debugging."}
+  - {id: gemini-4-neon-high, executor: antigravity, provider: antigravity-subscription,
+     source: "https://antigravity.google/docs/cli/reference.md", cost: subscription, scope: antigravity-native,
+     data: {stores: "unknown", trains: "unknown"}, capabilities: [code, tools, vision], try_first: [],
+     evidence: declared, checked: 2026-11-22, role: deep-reasoning,
+     notes: "Primary model for architecture design, plans, and critical code reviews."}
+  - {id: gemini-4-neon-medium, executor: antigravity, provider: antigravity-subscription,
+     source: "https://antigravity.google/docs/cli/reference.md", cost: subscription, scope: antigravity-native,
+     data: {stores: "unknown", trains: "unknown"}, capabilities: [code, tools, vision], try_first: [],
+     evidence: declared, checked: 2026-11-22, role: deep-reasoning,
+     notes: "Balanced Neon reasoning for multi-file refactors and design reviews."}
+  - {id: gemini-4-neon-low, executor: antigravity, provider: antigravity-subscription,
+     source: "https://antigravity.google/docs/cli/reference.md", cost: subscription, scope: antigravity-native,
+     data: {stores: "unknown", trains: "unknown"}, capabilities: [code, tools, vision], try_first: [],
+     evidence: declared, checked: 2026-11-22, role: deep-reasoning,
+     notes: "Lower-latency Neon option for focused architectural questions."}
+  - {id: gemini-4-argon-high, executor: antigravity, provider: antigravity-subscription,
+     source: "https://antigravity.google/docs/cli/reference.md", cost: subscription, scope: antigravity-native,
+     data: {stores: "unknown", trains: "unknown"}, capabilities: [code, tools, vision], try_first: [],
+     evidence: declared, checked: 2026-11-22, role: deep-reasoning,
+     notes: "High-effort Argon alternative for deep analysis and critical reviews."}
+  - {id: gemini-4-argon-medium, executor: antigravity, provider: antigravity-subscription,
+     source: "https://antigravity.google/docs/cli/reference.md", cost: subscription, scope: antigravity-native,
+     data: {stores: "unknown", trains: "unknown"}, capabilities: [code, tools, vision], try_first: [],
+     evidence: declared, checked: 2026-11-22, role: deep-reasoning,
+     notes: "Medium-effort Argon alternative for planning and code review."}
+  - {id: gemini-4-argon-low, executor: antigravity, provider: antigravity-subscription,
+     source: "https://antigravity.google/docs/cli/reference.md", cost: subscription, scope: antigravity-native,
+     data: {stores: "unknown", trains: "unknown"}, capabilities: [code, tools, vision], try_first: [],
+     evidence: declared, checked: 2026-11-22, role: deep-reasoning,
+     notes: "Low-effort Argon option for lighter analysis."}
+  # Fast execution, green tasks, tests, and documentation:
+  - {id: gemini-4-hydrogen-xhigh, executor: antigravity, provider: antigravity-subscription,
+     source: "https://antigravity.google/docs/cli/reference.md", cost: subscription, scope: antigravity-native,
+     data: {stores: "unknown", trains: "unknown"}, capabilities: [code, tools, vision], try_first: [],
+     evidence: declared, checked: 2026-11-22, role: fast-execution,
+     notes: "High-effort Hydrogen for harder implementation and test-fixing work."}
+  - {id: gemini-4-hydrogen-high, executor: antigravity, provider: antigravity-subscription,
+     source: "https://antigravity.google/docs/cli/reference.md", cost: subscription, scope: antigravity-native,
+     data: {stores: "unknown", trains: "unknown"}, capabilities: [code, tools, vision], try_first: [],
+     evidence: declared, checked: 2026-11-22, role: fast-execution,
+     notes: "Fast implementation for multi-file green tasks, tests, and bug fixes."}
+  - {id: gemini-4-hydrogen-medium, executor: antigravity, provider: antigravity-subscription,
+     source: "https://antigravity.google/docs/cli/reference.md", cost: subscription, scope: antigravity-native,
+     data: {stores: "unknown", trains: "unknown"}, capabilities: [code, tools, vision], try_first: [],
+     evidence: declared, checked: 2026-11-22, role: fast-execution,
+     notes: "Default fast worker for green tasks, tests, and documentation edits."}
+  - {id: gemini-4-hydrogen-low, executor: antigravity, provider: antigravity-subscription,
+     source: "https://antigravity.google/docs/cli/reference.md", cost: subscription, scope: antigravity-native,
+     data: {stores: "unknown", trains: "unknown"}, capabilities: [code, tools, vision], try_first: [],
+     evidence: declared, checked: 2026-11-22, role: fast-execution,
+     notes: "Quick mechanical edits, formatting, and small docs updates."}
+  - {id: gemini-3.8-flash-high, executor: antigravity, provider: antigravity-subscription,
+     source: "https://antigravity.google/docs/cli/reference.md", cost: subscription, scope: antigravity-native,
+     data: {stores: "unknown", trains: "unknown"}, capabilities: [code, tools, vision], try_first: [],
+     evidence: declared, checked: 2026-11-22, role: fast-fallback,
+     notes: "Lightweight fallback with extra reasoning for small tasks."}
+  - {id: gemini-3.8-flash-medium, executor: antigravity, provider: antigravity-subscription,
+     source: "https://antigravity.google/docs/cli/reference.md", cost: subscription, scope: antigravity-native,
+     data: {stores: "unknown", trains: "unknown"}, capabilities: [code, tools, vision], try_first: [],
+     evidence: declared, checked: 2026-11-22, role: fast-fallback,
+     notes: "Lightweight fallback for quick lookups, tests, and docs."}
+  - {id: gemini-3.8-flash-low, executor: antigravity, provider: antigravity-subscription,
+     source: "https://antigravity.google/docs/cli/reference.md", cost: subscription, scope: antigravity-native,
+     data: {stores: "unknown", trains: "unknown"}, capabilities: [code, tools, vision], try_first: [],
+     evidence: declared, checked: 2026-11-22, role: fast-fallback,
+     notes: "Lowest-cost fallback for trivial lookups and short text edits."}
+  # Anthropic models and cross-family second opinion inside Antigravity:
+  - {id: claude-opus-5-5-high, executor: antigravity, provider: antigravity-subscription,
+     source: "https://antigravity.google/docs/cli/reference.md", cost: subscription, scope: antigravity-native,
+     data: {stores: "unknown", trains: "unknown"}, capabilities: [code, tools, vision], try_first: [],
+     evidence: declared, checked: 2026-11-22, role: second-opinion,
+     notes: "Anthropic Opus inside Antigravity for high-stakes reviews and second opinions."}
+  - {id: claude-opus-5-5-medium, executor: antigravity, provider: antigravity-subscription,
+     source: "https://antigravity.google/docs/cli/reference.md", cost: subscription, scope: antigravity-native,
+     data: {stores: "unknown", trains: "unknown"}, capabilities: [code, tools, vision], try_first: [],
+     evidence: declared, checked: 2026-11-22, role: second-opinion,
+     notes: "Anthropic Opus medium effort for design checks and architecture reviews."}
+  - {id: claude-opus-5-5-low, executor: antigravity, provider: antigravity-subscription,
+     source: "https://antigravity.google/docs/cli/reference.md", cost: subscription, scope: antigravity-native,
+     data: {stores: "unknown", trains: "unknown"}, capabilities: [code, tools, vision], try_first: [],
+     evidence: declared, checked: 2026-11-22, role: second-opinion,
+     notes: "Anthropic Opus low effort for faster second opinions."}
+  - {id: claude-sonnet-5-5-high, executor: antigravity, provider: antigravity-subscription,
+     source: "https://antigravity.google/docs/cli/reference.md", cost: subscription, scope: antigravity-native,
+     data: {stores: "unknown", trains: "unknown"}, capabilities: [code, tools, vision], try_first: [],
+     evidence: declared, checked: 2026-11-22, role: second-opinion,
+     notes: "Anthropic Sonnet high effort for coding tasks and cross-checking."}
+  - {id: claude-sonnet-5-5-medium, executor: antigravity, provider: antigravity-subscription,
+     source: "https://antigravity.google/docs/cli/reference.md", cost: subscription, scope: antigravity-native,
+     data: {stores: "unknown", trains: "unknown"}, capabilities: [code, tools, vision], try_first: [],
+     evidence: declared, checked: 2026-11-22, role: second-opinion,
+     notes: "Anthropic Sonnet medium effort for routine coding second opinions."}
+  - {id: claude-sonnet-5-5-low, executor: antigravity, provider: antigravity-subscription,
+     source: "https://antigravity.google/docs/cli/reference.md", cost: subscription, scope: antigravity-native,
+     data: {stores: "unknown", trains: "unknown"}, capabilities: [code, tools, vision], try_first: [],
+     evidence: declared, checked: 2026-11-22, role: second-opinion,
+     notes: "Anthropic Sonnet low effort for quick checks."}
+  - {id: gpt-oss-120b-medium, executor: antigravity, provider: antigravity-subscription,
+     source: "https://antigravity.google/docs/cli/reference.md", cost: subscription, scope: antigravity-native,
+     data: {stores: "unknown", trains: "unknown"}, capabilities: [code, tools], try_first: [],
+     evidence: declared, checked: 2026-11-22, role: cross-family-review,
+     notes: "Cross-family second opinion for code reviews and plan critiques inside Antigravity."}
+
+  # Native session aliases for Claude Code (Anthropic subscription).
+  # Scope: claude-code-native only. Distinct from the claude-* entries under executor: antigravity above
+  # (which live under Antigravity's own Google AI Pro subscription and scope: antigravity-native).
+  # Numeric limits, context windows, licenses, and retention policies stay null/unknown until verified on an official page.
+  - {id: sonnet, executor: claude-code, provider: claude-code-subscription,
+     source: "https://docs.anthropic.com/en/docs/claude-code/model-config", cost: subscription, scope: claude-code-native,
+     data: {stores: "unknown", trains: "unknown"}, capabilities: [code, tools, vision], try_first: [],
+     evidence: candidate, requests_per_day: null, context: null, license: null, role: daily-default,
+     notes: "Balanced Claude Code session alias for daily multi-file work and fast implementation."}
+  - {id: opus, executor: claude-code, provider: claude-code-subscription,
+     source: "https://docs.anthropic.com/en/docs/claude-code/model-config", cost: subscription, scope: claude-code-native,
+     data: {stores: "unknown", trains: "unknown"}, capabilities: [code, tools, vision], try_first: [],
+     evidence: candidate, requests_per_day: null, context: null, license: null, role: deep-reasoning,
+     notes: "Strongest Claude Code session alias for architecture, audits, and second opinions."}
+  - {id: haiku, executor: claude-code, provider: claude-code-subscription,
+     source: "https://docs.anthropic.com/en/docs/claude-code/model-config", cost: subscription, scope: claude-code-native,
+     data: {stores: "unknown", trains: "unknown"}, capabilities: [code, tools], try_first: [],
+     evidence: candidate, requests_per_day: null, context: null, license: null, role: fast-fallback,
+     notes: "Fast lightweight Claude Code alias for lookups and mechanical runner tasks."}
+
+# Specialists per job, from the owner's plan of 2026-11-21. Nothing here routes or runs: no executor reads this list.
+# It is the order in which to evaluate candidates for a job and the test each one passes before it is wired to a real
+# caller, one specialist per change, for one consumer project and one pending task. Before a download, record the exact
+# id and revision, size, format, architecture and license of the weights from the author's own page. Downloading
+# weights and calling a hosted API of the same family are two uses with two sets of terms. Fields nobody read stay out.
+# evidence: declared (its entry above was read on its page), in use (the owner already runs it) or candidate (named only).
+specialists:
+  - job: classify, extract or summarize
+    result: a label, JSON or text
+    order:
+      - {name: "qwen3.5:4b", evidence: declared, notes: "Installed baseline."}
+      - {name: "lfm3:1.7b", evidence: declared, notes: "Installed Lote 1 lightweight agent and structured extraction model."}
+      - {name: "granite4.2:3b", evidence: declared, notes: "Installed Lote 1 model with controllable thinking."}
+      - {name: Granite 4.1 3B, source: "https://huggingface.co/ibm-granite/granite-4.1-3b", evidence: candidate,
+         notes: "First to try if Spanish extraction fails. In Ollama as granite4.1:3b, see the entry above."}
+      - {name: "hf.co/openbmb/MiniCPM5-2B-GGUF:Q4_K_M", evidence: declared, notes: "Installed Lote 1 2B GGUF model."}
+      - {name: Phi-4-mini, evidence: candidate, notes: "In Ollama as phi4-mini, see the entry above."}
+      - {name: "phi4-mini-reasoning", evidence: candidate, notes: "Lote 2 reasoning variant."}
+      - {name: "ministral-3:3b", evidence: candidate, notes: "Lote 2. Only if the job also needs images."}
+      - {name: "hf.co/ggml-org/SmolLM3-3B-GGUF:Q4_K_M", source: "https://huggingface.co/ggml-org/SmolLM3-3B-GGUF", evidence: candidate, notes: "Lote 2 compact 3B generalist."}
+      - {name: "hf.co/tiiuae/Falcon-H1-Tiny-R-0.6B-GGUF", source: "https://huggingface.co/tiiuae/Falcon-H1-Tiny-R-0.6B-GGUF", evidence: candidate, notes: "Lote 2 sub-1B reasoning candidate."}
+      - {name: "hf.co/tiiuae/Falcon-H1-1.5B-Instruct-GGUF", source: "https://huggingface.co/tiiuae/Falcon-H1-1.5B-Instruct-GGUF", evidence: candidate, notes: "Lote 2 1.5B hybrid candidate."}
+      - {name: "qwen3.5:0.8b", evidence: candidate, notes: "Lote 2 ultralight parallel candidate."}
+      - {name: "qwen3.5:2b", evidence: candidate, notes: "Lote 2 ultralight parallel candidate."}
+      - {name: "bonsai-2:4b", evidence: candidate, notes: "Lote 2 ternary parallel candidate."}
+      - {name: "bonsai-2:2b", evidence: candidate, notes: "Lote 2 ternary ultralight candidate."}
+    test: "Required fields, values, accents and facts kept. Count the deviations on Spanish and English cases and the median time."
+  - job: plan and program
+    result: a plan, a function call or a patch
+    order:
+      - {name: "qwen3.5:9b", evidence: declared, notes: "Plans. planning.local_model in settings/orchestration.yml."}
+      - {name: "bonsai-2:9b", evidence: declared, notes: "Installed Lote 1 ternary 9B with thinking/tools."}
+      - {name: "hf.co/mradermacher/DeepCoder-1.5B-Preview-GGUF:Q4_K_M", evidence: declared, notes: "Installed Lote 1 parallel code reasoning model."}
+      - {name: "mimo-v2.6:9b", evidence: candidate, notes: "Lote 2 coding/agent 9B candidate."}
+      - {name: "qwen2.5-coder:7b", evidence: candidate, notes: "Lote 2 coding 7B candidate."}
+      - {name: "deepseek-r1:8b", evidence: candidate, notes: "Lote 2 reasoning 8B candidate."}
+      - {name: "deepseek-r1:1.5b", evidence: candidate, notes: "Lote 2 compact reasoning 1.5B candidate."}
+      - {name: FunctionGemma 270M, evidence: candidate, notes: "Closed function calls. In Ollama as functiongemma:270m."}
+      - {name: "starcoder2:3b", evidence: candidate, notes: "Lote 2 code completion."}
+      - {name: "qwen2.5-coder:1.5b", evidence: candidate, notes: "Lote 2 lightweight code control."}
+    test: "Plan files and criteria validated. For tools, valid arguments and the turn after the call. An edit is measured with OpenCode on fix-bug or fix-multi."
+  - job: inspect screenshots
+    result: a finding with its place on the screen
+    order:
+      - {name: "qwen3.5:4b", evidence: declared}
+      - {name: "bonsai-2:9b", evidence: declared, notes: "Installed Lote 1 vision-capable model."}
+      - {name: "gemma4:e4b-it-qat", evidence: candidate, notes: "Lote 2 vision upgrade over e2b."}
+      - {name: "MiniCPM V 4.7 (explicit tag :1b)", source: "https://huggingface.co/openbmb", evidence: candidate,
+         notes: "A GGUF needs its weights and its projector from the same release."}
+      - {name: Gemma 4 E2B QAT, evidence: candidate, notes: "If the others miss controls. In Ollama as gemma4:e2b-it-qat."}
+    test: "In FocoLocal or OpenTutor, two window sizes. The label, the position and that the button really works."
+  - job: digitize documents
+    result: pages, blocks and cells
+    order:
+      - {name: "glm-ocr", evidence: declared, notes: "Installed Lote 1 OCR specialist (kind: ocr)."}
+      - {name: "hf.co/PaddlePaddle/PaddleOCR-VL-1.8-GGUF", source: "https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8-GGUF", evidence: candidate,
+         notes: "Lote 2 (updates PaddleOCR-VL-1.5). Spanish and English tables."}
+      - {name: "hf.co/infil00p/granite-docling-258M-GGUF:Q4_K_M", source: "https://huggingface.co/infil00p/granite-docling-258M-GGUF", evidence: candidate,
+         notes: "Lote 2 document structure GGUF."}
+      - {name: MiniCPM-OCR-1.0, source: "https://huggingface.co/openbmb", evidence: candidate, notes: "English."}
+      - {name: OCR-Jev, evidence: candidate, notes: "To compare doubtful readings."}
+    test: "One table, two columns and one scan, compared with a human correction for numbers and order. Page and reference saved to resume."
+  - job: rerank and route decisions
+    result: ranked search passages or structured routing/yes-no decisions
+    order:
+      - {name: "embeddinggemma-2:440m", evidence: declared, notes: "Installed Lote 1 multimodal text+image embedding model (kind: embedding)."}
+      - {name: "d3:2b", source: "https://ollama.com/library/d3", evidence: candidate,
+         notes: "Compatible with Ollama /api/chat (kind: decision, ~3.62 GB in VRAM: pairs only with an embedding model on 6 GB)."}
+      - {name: "hf.co/giladgd/Qwen3-Reranker-0.6B-GGUF:Q4_K_M", source: "https://huggingface.co/giladgd/Qwen3-Reranker-0.6B-GGUF", evidence: candidate,
+         notes: "kind: reranker. Needs a custom /api/generate scorer or llama-server because Ollama lacks a native /api/rerank endpoint."}
+      - {name: "pplx-decider-flash:4b", evidence: candidate, notes: "Lote 2 decision/routing candidate."}
+    test: "Reranker improves recall@5 over FTS+vector baseline on memory.py eval; decision models stay excluded from general chat."
+  - job: transcribe or read aloud
+    result: text with times, or an audio file
+    order:
+      - {name: Whisper large-v3, evidence: in use, notes: "Already used by the notes extractor. Turbo for new audio."}
+      - {name: Kokoro 82M, source: "https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md", evidence: candidate,
+         notes: "Fixed questions read in Spanish."}
+      - {name: "lfm3-omni:2b", evidence: candidate, notes: "Lote 2 speech/omni candidate (kind: speech)."}
+      - {name: "phonon:40m", evidence: candidate, notes: "Lote 2 ultralight voice candidate (kind: speech)."}
+      - {name: VoxCPM2, evidence: candidate, notes: "Interactive voice only."}
+      - {name: MiniCPM-o 4.5, source: "https://huggingface.co/openbmb", evidence: candidate, notes: "Interactive voice only."}
+    test: "Reuse the 131 transcriptions of the extractor. Listen for service names and acronyms. Check the language and that the WAV plays."
+  - job: code 3D, shaders, Tone.js and Rust hotpaths
+    result: React/Three.js scenes, GLSL shaders, procedural Web Audio or replay-verified Rust ports
+    order:
+      - {name: "sonnet", evidence: declared, notes: "High-capability coding model when remote session/subscription is active."}
+      - {name: "qwen3.5:9b", evidence: declared, notes: "Local baseline for complex planning/coding when running local-only."}
+    test: "Three.js GPU disposal check, 0 console errors, and fast-anything 100% replay equivalence before benchmark."
+  - job: inspect 5-keyframe strips
+    result: frame-level pass/fail findings on 0/25/50/75/100% PNG strips from scripts/media.py extract-keyframes
+    order:
+      - {name: "qwen3.5:4b", evidence: declared, notes: "Vision-capable baseline for local keyframe strip inspection."}
+      - {name: "bonsai-2:9b", evidence: declared, notes: "Alternate local vision model."}
+      - {name: "gemma4:e4b-it-qat", evidence: candidate, notes: "Lote 2 vision upgrade candidate."}
+    test: "Detects black, blank, clipped or mis-aligned frames across 5 keyframes before declaring a video done."
+  - job: deterministic media asset prep
+    result: background-removed PNG, upscaled image, 5-keyframe strip or validated storyboard manifest (no LLM)
+    order:
+      - {name: "scripts/media.py (local CLI, no LLM)", evidence: declared, notes: "Deterministic rembg, realesrgan, ffmpeg and storyboard checks serialized via heavy_job lock."}
+    test: "scripts/media.py exits 0 with valid JSON manifest or clean missing_dependency status."

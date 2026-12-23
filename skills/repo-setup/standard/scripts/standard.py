@@ -1530,6 +1530,8 @@ def skill_names() -> list[str]:
 # Scripts the skills call from the bundled copy of the standard, next to standard.py.
 BUNDLED_SCRIPTS = ("standard.py", "guardrails.py", "orchestrate.py", "verify.py", "evidence.py", "preserve.py", "adversarial.py",
                    "safe_patch.py", "memory.py", "bench_tasks.py", "analyze.py", "providers.py", "usage.py",
+                   # The session hook starts it to renew the free model checks from the official page.
+                   "free_models.py",
                    # The executor loop, the planner and the router. verify.py and adversarial.py import them.
                    "execute.py", "workplan.py", "review.py", "scheduler.py", "resources.py", "plan_autopilot.py",
                    "plan_contract.py", "planner.py", "repo_fingerprint.py", "router.py", "blockers.py", "supervisor.py", "reuse.py", "readiness.py", "peerbox.py", "recall.py", "handoff.py", "learnings.py",
@@ -1537,6 +1539,8 @@ BUNDLED_SCRIPTS = ("standard.py", "guardrails.py", "orchestrate.py", "verify.py"
                    "learning_check.py", "text_check.py", "media.py",
                    # The checked merge the guard hook points to when the owner allows merges.
                    "merge_when_green.py",
+                   # The audit the install gate hook reads.
+                   "skill_audit.py",
                    # The desktop UX measures the desktop-tester agent runs.
                    "desktop_ux.py",
                    # Every script above prints through it, so a Windows pipe never stops a report half way.
@@ -1641,7 +1645,7 @@ ANTIGRAVITY_ALLOWED_TOOLS = {
 ANTIGRAVITY_HOOK_MODULES = (
     "antigravity_hook.py", "guard.py", "secret_scan.py", "session_probe.py",
     "route_prompt.py", "shift_notice.py", "autopilot.py", "style.py", "context_log.py", "reinject.py",
-    "model_gate.py", "learn_capture.py",
+    "model_gate.py", "learn_capture.py", "install_gate.py",
 )
 
 

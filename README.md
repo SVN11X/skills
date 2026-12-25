@@ -1,6 +1,6 @@
 # skills
 
-Skills for working with [SVN11X/standards](https://github.com/SVN11X/standards), version 1.28.0. This repository is generated from the standards repository, so do not edit it by hand.
+Skills for working with [SVN11X/standards](https://github.com/SVN11X/standards), version 1.29.0. This repository is generated from the standards repository, so do not edit it by hand.
 
 | Skill | What it does | Profiles |
 |-------|--------------|----------|

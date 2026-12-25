@@ -1,6 +1,6 @@
 {
   "name": "standards",
-  "version": "1.28.0",
+  "version": "1.29.0",
   "description": "Skills for the SVN11X/standards repository standard: adversarial-testing, agent-benchmark, audit-before-install, code-review, data-preservation, desktop-improve, docs-review, gcp-tutor, motion-create, repo-improve, repo-setup, safe-patch, tool-radar, web-improve.",
   "author": {
     "name": "SVN11X"

@@ -126,6 +126,16 @@ def parse_standard(value) -> tuple[str, str]:
     return match["repo"], match["ref"]
 
 
+def refuse_older(repo: Path) -> None:
+    """A session with an old copy of the standard must not take AGENTS.md back to its version."""
+    path = repo / "AGENTS.md"
+    found = GENERATED_VERSION.search(path.read_text(encoding="utf-8")) if path.is_file() else None
+    own = str(base_config()["version"])
+    if found and [int(n) for n in found["version"].split(".")] > [int(n) for n in own.split(".")]:
+        raise StandardError(f"AGENTS.md comes from {found['version']} and this copy of the standard is {own}. "
+                            "Use the version that .standard.yml pins.")
+
+
 def read_config(repo: Path) -> dict:
     path = repo / ".standard.yml"
     if not path.exists():
@@ -321,6 +331,8 @@ def common_context(repo: Path, config: dict) -> dict:
         "license": license_key,
         "license_line": ("Not licensed for reuse. All rights reserved." if license_key.lower() == "none"
                          else f"{license_key}. See LICENSE."),
+        "license_line_es": ("Sin licencia de reutilización. Todos los derechos reservados." if license_key.lower() == "none"
+                            else f"{license_key}. Lee LICENSE."),
         "layout_lines": "\n".join(layout_lines(resolved["folders"], resolved["subfolders"], parts,
                                                config.get("extra_folders") or {}, with_docs=True)),
         "site_dir": "dist" if built else "src",
@@ -536,7 +548,6 @@ def build_config(repo: Path, config: dict, profile: dict, settings: dict) -> dic
         part_options[part] = {key: as_text(current.get(key, spec.get("default")))
                               for key, spec in (part_profile.get("options") or {}).items()}
 
-    major = base_config()["version"].split(".")[0]
     owner = settings.get("owner") or config.get("owner") or DEFAULT_OWNER
     name = settings.get("name") or config.get("name") or repo.name
     current = dict(config.get("github") or {})
@@ -556,7 +567,7 @@ def build_config(repo: Path, config: dict, profile: dict, settings: dict) -> dic
         content_language = ask("Language of user-facing content (for example en, es)", None, "en")
     setup_done = settings.get("interactive") or settings.get("setup_done")
     out = {
-        "standard": settings.get("standard") or config.get("standard") or f"{DEFAULT_REPO}@v{major}",
+        "standard": settings.get("standard") or config.get("standard") or f"{DEFAULT_REPO}@v{base_config()['version']}",
         "owner": owner,
         "name": name,
         "profile": profile["name"],
@@ -838,18 +849,53 @@ def check_readme_contract(repo: Path, config: dict, report: Report) -> None:
     contract = tier_spec.get("readme_contract") or {}
     if not contract:
         return
-    readme = repo / "README.md"
-    if not readme.exists():
-        return
-    text = readme.read_text(encoding="utf-8", errors="ignore")
-    if contract.get("forbid_placeholders") and OWNER_TODO in text:
-        report.error("README.md", f"{tier_name} README.md must not contain {OWNER_TODO} placeholders.")
-    headings = {h.strip().lower() for h in re.findall(r"(?m)^##\s+(.+?)\s*$", text)}
-    for heading in contract.get("required_headings") or []:
-        if str(heading).strip().lower() not in headings:
-            report.error("README.md", f"{tier_name} README.md is missing required section '## {heading}'.")
-    if contract.get("require_example_block") and not re.search(r"```[\s\S]+?```", text):
-        report.error("README.md", f"{tier_name} README.md needs at least one fenced code example block.")
+    translations = contract.get("heading_translations") or {}
+    for name in ("README.md", "README.en.md"):
+        readme = repo / name
+        if not readme.exists():
+            continue
+        text = readme.read_text(encoding="utf-8", errors="ignore")
+        if contract.get("forbid_placeholders") and OWNER_TODO in text:
+            report.error(name, f"{tier_name} {name} must not contain {OWNER_TODO} placeholders.")
+        headings = {h.strip().lower() for h in re.findall(r"(?m)^##\s+(.+?)\s*$", text)}
+        for heading in contract.get("required_headings") or []:
+            accepted = [heading] + ([translations[heading]] if heading in translations else [])
+            if not headings & {str(item).lower() for item in accepted}:
+                report.error(name, f"{tier_name} {name} is missing required section "
+                                   + " or ".join(f"'## {item}'" for item in accepted) + ".")
+        if contract.get("require_example_block") and not re.search(r"```[\s\S]+?```", text):
+            report.error(name, f"{tier_name} {name} needs at least one fenced code example block.")
+
+
+def check_readme_languages(repo: Path, report: Report) -> None:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import text_check
+    base = base_config()
+    spec = dict(base.get("readme_languages") or {})
+    required_from = spec.pop("required_from", "999")
+    for name, code in spec.items():
+        path = repo / name
+        if not path.exists():
+            if name == "README.md":
+                continue  # check_required reports it.
+            if version_tuple(base["version"]) >= version_tuple(required_from):
+                report.error(name, f"Missing. It is README.md in {LANGUAGES[code]}.")
+            else:
+                report.warn(name, f"Missing. It is README.md in {LANGUAGES[code]}. It becomes an error in version {required_from}.")
+            continue
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        for other in spec:
+            if other != name and (repo / other).exists() and not re.search(rf"\]\((?:\./)?{re.escape(other)}\)|href=\"(?:\./)?{re.escape(other)}\"", text):
+                report.warn(name, f"Does not link {other}. Put the link at the top so a reader can change language.")
+        if OWNER_TODO in text:
+            continue  # An unfinished template has neither its language nor its picture yet.
+        prose = text_check.strip_markdown(text)
+        if len(text_check.words_of(prose)) >= 40 and text_check.language(prose) != code:
+            report.warn(name, f"Is not in {LANGUAGES[code]}.")
+        if not re.search(r"!\[[^\]]*\]\(|<img\b", text):
+            report.warn(name, "Has no picture. Add a screenshot or an illustration near the top.")
+        if re.search(r"(?m)^\s*(```|~~~)\s*mermaid", text):
+            report.warn(name, "Uses a Mermaid diagram. Replace it with an image of its own in docs/images/.")
 
 
 def check_generated(repo: Path, config: dict, report: Report) -> None:
@@ -1076,6 +1122,7 @@ def run_check(repo: Path, pull_request: bool = False) -> Report:
         files = list_files(repo)
         check_required(repo, files, config, profile, resolved, report)
         check_readme_contract(repo, config, report)
+        check_readme_languages(repo, report)
         check_layout(files, config, profile, resolved, report)
         check_generated(repo, config, report)
         check_content(repo, files, report)
@@ -1483,6 +1530,11 @@ def check_github(config: dict, report: Report) -> None:
             report.error(".standard.yml", message)
         else:
             report.warn(".standard.yml", message)
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import text_check
+    english = {word.lower() for word in text_check.words_of(description)} & (text_check.STOP["en"] - text_check.STOP["es"])
+    if english and text_check.language(description) == "en":
+        report.warn(".standard.yml", "github.description is in English. The About panel is in Spanish.")
     min_topics = int(gh_contract.get("min_topics") or discoverability.get("min_topics") or 0)
     topics = [t for t in (about.get("topics") or []) if str(t).strip()]
     if min_topics and len(topics) < min_topics:
@@ -1605,7 +1657,7 @@ def cmd_skills_repo(out_dir: Path) -> None:
     for folder in ("agents", "hooks"):
         if (STANDARD_ROOT / folder).exists():
             shutil.copytree(STANDARD_ROOT / folder, repo / folder,
-                            ignore=shutil.ignore_patterns("README.md", "__pycache__", "antigravity_hook.py"))
+                            ignore=shutil.ignore_patterns("README.md", "README.en.md", "__pycache__", "antigravity_hook.py"))
     readme = (STANDARD_ROOT / "skills" / "published-readme.md.tmpl").read_text(encoding="utf-8")
     write_text(repo / "README.md", render(readme, {"version": version}))
     shutil.copy2(STANDARD_ROOT / "LICENSE", repo / "LICENSE")
@@ -1887,7 +1939,7 @@ def cmd_antigravity_plugin(out_dir: Path) -> None:
     write_text(out_dir / "skills" / "assigned-tasks" / "SKILL.md", antigravity_assigned_tasks_skill())
     (out_dir / "agents").mkdir()
     for card in sorted((STANDARD_ROOT / "agents").glob("*.md")):
-        if card.name == "README.md":
+        if card.name in ("README.md", "README.en.md"):
             continue
         write_text(out_dir / "agents" / card.name, translate_antigravity_agent(card))
     (out_dir / "hooks").mkdir()
@@ -2259,7 +2311,7 @@ def cmd_selftest() -> int:
         known_tools = {"Bash", "Read", "Edit", "Write", "Glob", "Grep", "WebFetch", "WebSearch"}
         broken = []
         for card in sorted((STANDARD_ROOT / "agents").glob("*.md")):
-            if card.name == "README.md":
+            if card.name in ("README.md", "README.en.md"):
                 continue
             head = card.read_text(encoding="utf-8").split("---")
             meta = (yaml.safe_load(head[1]) or {}) if len(head) > 2 else {}
@@ -2269,7 +2321,7 @@ def cmd_selftest() -> int:
                     or set(meta) - {"name", "description", "model", "tools", "isolation", "effort", "maxTurns"}):
                 broken.append(card.name)
         listed = (STANDARD_ROOT / "agents" / "README.md").read_text(encoding="utf-8")
-        missing = [c.stem for c in (STANDARD_ROOT / "agents").glob("*.md") if c.name != "README.md" and f"| {c.stem} |" not in listed]
+        missing = [c.stem for c in (STANDARD_ROOT / "agents").glob("*.md") if c.name not in ("README.md", "README.en.md") and f"| {c.stem} |" not in listed]
         if broken or missing:
             failures.append(f"agents with a bad header {broken} or missing from agents/README.md {missing}")
         else:
@@ -2363,6 +2415,7 @@ def cmd_selftest() -> int:
             failures.append(f"flagship tier should fail on TODO(owner) and <3 topics: {flag_errors}")
         else:
             write_text(flagship / "README.md", "# tier-flagship\n\nSolves a real problem.\n\n## Quick start\n\n```bash\npython -V\n```\n\n## Contributing\n\nSee CONTRIBUTING.md.\n\n## License\n\nMIT.\n")
+            write_text(flagship / "README.en.md", (flagship / "README.md").read_text(encoding="utf-8"))
             cfg = read_config(flagship)
             cfg["github"]["topics"] = ["python", "cli", "automation"]
             write_config(flagship, cfg)
@@ -2395,9 +2448,9 @@ def main(argv: list[str] | None = None) -> int:
     init.add_argument("--name")
     init.add_argument("--owner")
     init.add_argument("--license", help="MIT, Apache-2.0, GPL-3.0, CERN-OHL-P-2.0, CC-BY-4.0 or none")
-    init.add_argument("--standard", help="for example SVN11X/standards@v1")
+    init.add_argument("--standard", help="for example SVN11X/standards@v1.32.1. The version of this copy by default")
     init.add_argument("--content-language", help="language code of user-facing content, for example es")
-    init.add_argument("--description", help="one sentence for the GitHub About panel")
+    init.add_argument("--description", help="one sentence in Spanish for the GitHub About panel")
     init.add_argument("--option", action="append", metavar="KEY=VALUE")
     init.add_argument("--part", action="append", metavar="FOLDER=PROFILE")
     init.add_argument("--part-option", action="append", metavar="FOLDER.KEY=VALUE")
@@ -2477,6 +2530,7 @@ def main(argv: list[str] | None = None) -> int:
             return 0 if choice["subprofile"] else 3
         if args.command == "agents":
             repo = Path(args.path).resolve()
+            refuse_older(repo)
             written = write_instruction_files(repo, read_config(repo))
             print("\n".join(f"updated {rel}" for rel in written) or "Already up to date.")
             return 0

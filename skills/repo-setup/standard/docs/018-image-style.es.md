@@ -33,7 +33,7 @@ Cambia un color en `style.yml`, vuelve a dibujar y todas las imágenes cambian a
 | Un tema o una situación | Un icono propio de `style.yml` | Una empresa, una base de datos |
 | Una acción o un estado | Un icono propio de `style.yml` | Revisar, aprobar |
 
-![Doce iconos propios con su nombre: sitio web, programa, datos, circuito, tesis, nube, base de datos, tabla, empresa, equipo, dinero y fecha.](images/situations.es.svg)
+![Veinticuatro iconos propios con su nombre: sitio web, programa, datos, circuito, tesis, nube, base de datos, tabla, empresa, equipo, dinero, fecha, búsqueda, descarga, salud, comida, deporte, video, audio, presentación, robot, compra, red e imagen.](images/situations.es.svg)
 
 ## Iconos oficiales
 
@@ -88,7 +88,7 @@ Las marcas que muestra iconatlas suelen venir de bibliotecas hechas por otras pe
 
 El programa se detiene si falta el origen, si el archivo no es el original o si la tarjeta no muestra el nombre completo.
 
-## Los cinco formatos
+## Los seis formatos
 
 | Formato | Cuándo usarlo | Ejemplo |
 | --- | --- | --- |
@@ -97,8 +97,20 @@ El programa se detiene si falta el origen, si el archivo no es el original o si 
 | `folders` (carpetas) | Qué carpetas tiene cada lugar | [Qué recibe cada perfil](images/profiles.es.svg) |
 | `before-after` (antes y después) | Un problema y cómo termina | [Dónde están las pruebas](images/situation.es.svg) |
 | `cycle` (ciclo) | Algo que puede volver atrás para corregirse | [Cómo se revisa un cambio](images/check-flow.es.svg) |
+| `capture` (captura) | Lo que una persona verá en su pantalla | [Qué aparece al revisar](images/capture-check.es.svg) |
 
 `palette` y `catalog` dibujan solo las listas de colores e iconos de esta página.
+
+## Capturas de pantalla
+
+Una captura muestra algo real, así que nunca se dibuja ni se retoca. Solo se recorta.
+
+1. Hazla sin sesión iniciada cuando la página es pública. Mira que no aparezcan correos, rutas de tu equipo, contraseñas ni mensajes.
+2. Guárdala como PNG en `docs/images/captures/`.
+3. En `diagrams.yml` usa el formato `capture`, con el nombre del archivo en `file` y el día en `date`.
+4. Escribe también en la página lo que muestra. Quien no la vea debe entender lo mismo.
+
+El programa le pone el marco y la fecha. Cuando la pantalla real cambie, repite la captura.
 
 ## Crear o cambiar una imagen
 
@@ -106,6 +118,16 @@ El programa se detiene si falta el origen, si el archivo no es el original o si 
 2. Ejecuta `python scripts/diagrams.py build`. Dibuja `NAME.es.svg` y `NAME.en.svg`.
 3. Mira las dos imágenes al tamaño de un teléfono.
 4. Ejecuta `python scripts/diagrams.py check`.
+
+## Imágenes de otro repositorio
+
+Otro repositorio guarda solo `docs/images/diagrams.yml`, sus capturas y las imágenes. Los colores, los iconos y los iconos oficiales son los de esta página, así que todos los proyectos parecen de una misma familia. Desde esta carpeta:
+
+```bash
+python scripts/diagrams.py build --folder ../another-repository/docs/images
+```
+
+Una idea que no tiene icono se añade primero aquí, nunca en el otro repositorio.
 
 Nunca edites un SVG, el archivo de la imagen, a mano. La revisión compara cada uno con lo que dibuja el programa, y se ejecuta con las pruebas en cada cambio.
 
